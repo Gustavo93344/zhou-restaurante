@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <link rel="icon" type="image/png" href="img/favicon.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -287,31 +288,56 @@
                     </p>
                 </div>
 
-                <form class="formulario"
-                      action="mailto:contacto@zhou.bo"
-                      method="post"
-                      enctype="text/plain">
+                    <form class="formulario"
+                        id="formulario-contacto"
+                        action="https://script.google.com/macros/s/AKfycbzwsOu66AKDdE3PUH09hM2d4l9xQof39JMZ7wNhocFufZ4sbaKrtgDwRHG88ftzudaY/exec"
+                        method="POST"
+                        target="respuesta-formulario">
 
-                    <input type="text"
-                           name="nombre"
-                           placeholder="Nombre"
-                           required>
+                        <input type="text"
+                            name="nombre"
+                            placeholder="Nombre"
+                            maxlength="100"
+                            required>
 
-                    <input type="email"
-                           name="email"
-                           placeholder="Email"
-                           required>
+                        <input type="email"
+                            name="email"
+                            placeholder="Correo electrónico"
+                            maxlength="254"
+                            required>
 
-                    <textarea name="mensaje"
-                              placeholder="Mensaje"
-                              rows="5"
-                              required></textarea>
+                        <input type="tel"
+                            name="telefono"
+                            placeholder="Teléfono (opcional)"
+                            maxlength="30">
 
-                    <button type="submit" class="boton boton-principal">
-                        Enviar mensaje
-                    </button>
+                        <textarea name="mensaje"
+                                placeholder="Escribe tu mensaje"
+                                rows="5"
+                                maxlength="3000"
+                                required></textarea>
 
-                </form>
+                        <!-- Campo oculto para detectar bots -->
+                        <input type="text"
+                            name="website"
+                            tabindex="-1"
+                            autocomplete="off"
+                            style="position:absolute;left:-9999px;">
+
+                        <button type="submit" class="boton boton-principal">
+                            Enviar mensaje
+                        </button>
+
+                        <p id="estado-formulario" aria-live="polite"></p>
+
+                    </form>
+
+                    <iframe name="respuesta-formulario"
+                            id="respuesta-formulario"
+                            style="display:none;"
+                            title="Respuesta del formulario">
+                    </iframe>
+
 
             </div>
 
@@ -358,6 +384,106 @@
         </div>
 
     </footer>
+
+        <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const formulario = document.getElementById("formulario-contacto");
+            const estado = document.getElementById("estado-formulario");
+            const boton = formulario.querySelector("button[type='submit']");
+
+            let enviando = false;
+            let tokenActual = "";
+            let temporizador = null;
+
+            formulario.addEventListener("submit", function (event) {
+
+                if (enviando) {
+                    event.preventDefault();
+                    return;
+                }
+
+                enviando = true;
+
+                tokenActual = "zhou_" + Date.now() + "_" +
+                    Math.random().toString(36).substring(2, 10);
+
+                let campoToken = formulario.querySelector("[name='requestToken']");
+
+                if (!campoToken) {
+                    campoToken = document.createElement("input");
+                    campoToken.type = "hidden";
+                    campoToken.name = "requestToken";
+                    formulario.appendChild(campoToken);
+                }
+
+                campoToken.value = tokenActual;
+
+                estado.textContent = "Enviando tu mensaje...";
+                boton.disabled = true;
+
+                temporizador = setTimeout(function () {
+
+                    if (!enviando) return;
+
+                    estado.textContent =
+                        "No recibimos confirmación del servidor. Verifica si tu mensaje llegó antes de volver a intentarlo.";
+
+                    enviando = false;
+                    tokenActual = "";
+                    boton.disabled = false;
+
+                }, 30000);
+            });
+
+            window.addEventListener("message", function (event) {
+
+                console.log("Respuesta recibida:", event.origin, event.data);
+
+                const origenValido =
+                    event.origin === "https://script.google.com" ||
+                    event.origin.endsWith(".googleusercontent.com");
+
+                if (!origenValido) {
+                    console.log("Origen rechazado:", event.origin);
+                    return;
+                }
+
+                const respuesta = event.data;
+
+                if (
+                    !respuesta ||
+                    respuesta.type !== "zhou-form-response" ||
+                    respuesta.token !== tokenActual ||
+                    !enviando
+                ) {
+                    console.log("Respuesta no válida o token diferente.");
+                    return;
+                }
+
+                clearTimeout(temporizador);
+
+                if (respuesta.estado === "ok") {
+
+                    estado.textContent =
+                        "¡Mensaje enviado correctamente! Gracias por contactarnos.";
+
+                    formulario.reset();
+
+                } else {
+
+                    estado.textContent =
+                        "No se pudo enviar tu mensaje. Inténtalo nuevamente.";
+                }
+
+                enviando = false;
+                tokenActual = "";
+                boton.disabled = false;
+
+            });
+
+        });
+        </script>
 
 </body>
 </html>
